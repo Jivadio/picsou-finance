@@ -1750,7 +1750,8 @@
       "banquePopulaire": "Current account, Livret A, Livret Jeune, LDDS, Compte sur Livret, PEL, LEP, term deposit, cooperative shares, PER, and personal and home loans at Banque Populaire",
       "lbp": "Current account, Livret A and LEP at La Banque Postale",
       "bnp": "Current accounts, savings, securities and life insurance at BNP Paribas or Hello bank!",
-      "sg": "Current accounts, Livret A and LDDS at Société Générale"
+      "sg": "Current accounts, Livret A and LDDS at Société Générale",
+      "xtb": "PEA and brokerage accounts at XTB"
     },
     "manualSource": "Manual entry",
     "otherWays": "Other ways to add",
@@ -3106,6 +3107,35 @@
       "termsWarning": "Société Générale’s terms of use restrict automated access to online banking. Connecting is your own choice; the bank may block your online access.",
       "termsConfirm": "I understand these terms and choose to connect my Société Générale account",
       "termsRequired": "Confirm that you understand the terms before connecting."
+    },
+    "xtb": {
+      "title": "XTB",
+      "connecting": "Connecting…",
+      "sync": "Sync",
+      "queued": "Sync queued…",
+      "syncing": "Syncing…",
+      "syncSuccess": "XTB accounts synced.",
+      "clearSession": "Disconnect",
+      "sessionActive": "Session active",
+      "scope": "Syncs your XTB PEA and brokerage accounts with their positions (read-only). An XTB session only lasts a few hours: sign in again to refresh your accounts after that.",
+      "errors": {
+        "tooManyAttempts": "Too many attempts. Please wait.",
+        "authAttemptExpired": "The sign-in attempt expired. Please start over.",
+        "sessionExpired": "The XTB session expired. Please reconnect.",
+        "portfolioIncomplete": "XTB returned an incomplete portfolio. Your existing data was kept.",
+        "formatChanged": "XTB changed its data format. Your existing data was kept.",
+        "invalidData": "XTB returned inconsistent data. Your existing data was kept.",
+        "serverError": "Could not reach XTB. Please try again."
+      },
+      "webview": {
+        "remoteWaiting": "Sign in to XTB in the browser below.",
+        "hint": "Sign in on XTB’s own site, in a browser Picsou opens for you. If Firefox shows its terms of use, click “Continue” first. Picsou stores neither your login nor your password.",
+        "connect": "Sign in to XTB",
+        "reconnect": "Reconnect XTB",
+        "waiting": "Sign in using the XTB window…",
+        "waitingHint": "The window closes once you are signed in.",
+        "fetching": "Signed in, fetching your accounts…"
+      }
     }
   },
   "settings": {

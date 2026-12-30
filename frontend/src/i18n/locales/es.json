@@ -1364,7 +1364,8 @@
       "banquePopulaire": "Cuenta corriente, Livret A, Livret Jeune, LDDS, Compte sur Livret, PEL, LEP, depósito a plazo, participaciones sociales, PER y préstamos personales e hipotecarios en Banque Populaire",
       "lbp": "Cuenta corriente, Livret A y LEP en La Banque Postale",
       "bnp": "Cuentas corrientes, ahorro, valores y seguro de vida en BNP Paribas o Hello bank!",
-      "sg": "Cuentas corrientes, Livret A y LDDS en Société Générale"
+      "sg": "Cuentas corrientes, Livret A y LDDS en Société Générale",
+      "xtb": "PEA y cuentas de valores en XTB"
     },
     "manualSource": "Entrada manual",
     "otherWays": "Otras formas de añadir",
@@ -2720,6 +2721,35 @@
       "termsWarning": "Las condiciones de uso de Société Générale restringen el acceso automatizado a la banca en línea. Usted decide conectar esta cuenta; el banco puede bloquear su acceso en línea.",
       "termsConfirm": "Entiendo estas condiciones y decido conectar mi cuenta de Société Générale",
       "termsRequired": "Confirme que entiende las condiciones antes de conectarse."
+    },
+    "xtb": {
+      "title": "XTB",
+      "connecting": "Conectando…",
+      "sync": "Sincronizar",
+      "queued": "Sincronización en cola…",
+      "syncing": "Sincronizando…",
+      "syncSuccess": "Cuentas de XTB sincronizadas.",
+      "clearSession": "Desconectar",
+      "sessionActive": "Sesión activa",
+      "scope": "Sincroniza su PEA y sus cuentas de valores de XTB con sus posiciones (solo lectura). La sesión de XTB solo dura unas horas: vuelva a conectarse para actualizar sus cuentas después.",
+      "errors": {
+        "tooManyAttempts": "Demasiados intentos. Por favor, espere.",
+        "authAttemptExpired": "El intento de conexión ha caducado. Vuelva a empezar.",
+        "sessionExpired": "La sesión de XTB ha caducado. Vuelva a conectarse.",
+        "portfolioIncomplete": "XTB devolvió una cartera incompleta. Sus datos se han conservado.",
+        "formatChanged": "XTB ha cambiado el formato de sus datos. Sus datos se han conservado.",
+        "invalidData": "XTB devolvió datos incoherentes. Sus datos se han conservado.",
+        "serverError": "No se pudo conectar con XTB. Inténtelo de nuevo."
+      },
+      "webview": {
+        "remoteWaiting": "Inicie sesión en XTB en el navegador de abajo.",
+        "hint": "Inicie sesión en el sitio de XTB, en un navegador que Picsou abre para usted. Si Firefox muestra sus condiciones de uso, haga clic primero en «Continue». Picsou no guarda ni su usuario ni su contraseña.",
+        "connect": "Conectar con XTB",
+        "reconnect": "Reconectar XTB",
+        "waiting": "Inicie sesión en la ventana de XTB…",
+        "waitingHint": "La ventana se cierra al iniciar sesión.",
+        "fetching": "Sesión iniciada, recuperando sus cuentas…"
+      }
     }
   },
   "settings": {

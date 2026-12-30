@@ -126,6 +126,8 @@ export interface SidecarSessionPanelProps {
    * confirmation checkbox before the sign-in request can be sent.
    */
   termsConfirmation?: boolean
+  /** The provider only signs in through its {@link SidecarWebviewActions}: no login form, ever (XTB). */
+  webviewOnly?: boolean
   onConnected?: () => void
   recoveryAction?: { label: string; busyLabel: string; description: string; busy: boolean; onRun: () => void }
   /**
@@ -164,6 +166,7 @@ export function SidecarSessionPanel({
   extraInput,
   rememberCredentials = false,
   termsConfirmation = false,
+  webviewOnly = false,
   onConnected,
   recoveryAction,
   successSummary,
@@ -612,7 +615,7 @@ export function SidecarSessionPanel({
         </div>
       )}
 
-      {!connected && !webviewSupported && authState === "IDLE" && (
+      {!connected && !webviewSupported && !webviewOnly && authState === "IDLE" && (
         <form
           className="flex flex-col gap-4"
           onSubmit={(event) => {

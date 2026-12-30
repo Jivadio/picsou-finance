@@ -1734,6 +1734,21 @@ export interface AmexWebviewCancelResponse {
   cancelled: boolean
 }
 
+// --- XTB ---
+
+export interface XtbWebviewStartResponse {
+  processId: string
+  status: 'WAITING_LOGIN'
+  /** The login always runs in a remote browser the panel shows. */
+  remoteView: boolean
+}
+
+export interface XtbWebviewStatusResponse {
+  status: 'WAITING_LOGIN' | 'FETCHING' | 'SYNCING' | 'CANCELLED' | 'FAILED'
+  errorCode?: string
+  session?: SidecarSessionStatus
+}
+
 export type SofidyErrorCode =
   | 'INVALID_CREDENTIALS'
   | 'MFA_INVALID'

@@ -11,6 +11,7 @@ import {
   natixisApi,
   premiereBriqueApi,
   sgApi,
+  xtbApi,
   corumApi,
   fortuneoApi,
   lbpApi,
@@ -102,6 +103,12 @@ const neverInitiated: (vars: Credentials) => Promise<SidecarAuthInitResponse> = 
 
 const neverCompletedAmex: (vars: SecondFactor) => Promise<AmexSessionStatus> = () =>
   Promise.reject(new Error('American Express logs in through the remote browser only'))
+
+const neverTypedXtb: (vars: Credentials) => Promise<SidecarAuthInitResponse> = () =>
+  Promise.reject(new Error('XTB logs in through the remote browser only'))
+
+const neverCompletedXtb: (vars: SecondFactor) => Promise<SidecarSessionStatus> = () =>
+  Promise.reject(new Error('XTB logs in through the remote browser only'))
 
 const neverCompleted: (vars: SecondFactor) => Promise<CorumSessionStatus> = () =>
   Promise.reject(new Error('CORUM requires no second factor'))
@@ -325,6 +332,16 @@ export const sidecarProviders = {
     sync: () => sgApi.sync(),
     clear: () => sgApi.clearSession(),
   },
+  xtb: {
+    queryKey: syncKeys.xtb(),
+    refreshOnSuccess: PORTFOLIO_VIEWS,
+    getStatus: () => xtbApi.getStatus(),
+    // The login only runs in the remote browser: the panel requires these two.
+    initiate: neverTypedXtb,
+    complete: neverCompletedXtb,
+    sync: () => xtbApi.sync(),
+    clear: () => xtbApi.clearSession(),
+  },
 } as const satisfies Record<string, SidecarProviderEntry>
 
 type Providers = typeof sidecarProviders
@@ -351,6 +368,7 @@ export const panelFields = {
   corum: {},
   premiereBrique: {},
   sg: { loginDigits: 8 },
+  xtb: {},
 } satisfies Record<PanelProviderId, { otp?: [number, number]; loginDigits?: number }>
 
 /** What `SidecarSessionPanel` reads from an entry: a login answer, then session statuses. */

@@ -72,6 +72,8 @@ import type {
   AmexWebviewStartResponse,
   AmexWebviewStatusResponse,
   AmexWebviewCancelResponse,
+  XtbWebviewStartResponse,
+  XtbWebviewStatusResponse,
   FortuneoSessionStatus,
   FortuneoAuthInitResponse,
   CorumSessionStatus,
@@ -614,6 +616,32 @@ export const cicApi = {
   // Logs in again from the credentials stored at the last login.
   reconnect: () =>
     api.post<CicAuthInitResponse>('/cic/auth/reconnect').then(r => r.data),
+}
+
+// --- XTB (the member signs in themselves, in a remote browser shown in the panel) ---
+
+export const xtbApi = {
+  sync: () => api.post<SidecarSessionStatus>('/xtb/sync').then(r => r.data),
+
+  getStatus: () =>
+    api.get<SidecarSessionStatus>('/xtb/status', { skipGlobalErrorRedirect: true }).then(r => r.data),
+
+  clearSession: () => api.delete('/xtb/session'),
+
+  startWebview: (viewport?: { width: number; height: number }) =>
+    api.post<XtbWebviewStartResponse>('/xtb/webview/start', { viewport }).then(r => r.data),
+
+  getWebviewStatus: (processId: string) =>
+    api
+      .get<XtbWebviewStatusResponse>(`/xtb/webview/status/${encodeURIComponent(processId)}`, {
+        skipGlobalErrorRedirect: true,
+      })
+      .then(r => r.data),
+
+  cancelWebview: (processId: string) =>
+    api
+      .post<{ cancelled: boolean }>(`/xtb/webview/cancel/${encodeURIComponent(processId)}`)
+      .then(r => r.data),
 }
 
 // --- American Express ---
