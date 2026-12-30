@@ -236,6 +236,9 @@ pub enum SidecarBank {
     /// holds only the refresh cookie, the device cookie and the subject. `INVALID_SESSION_STATE`
     /// ends the session, as a refresh cookie the sidecar cannot read can never be renewed.
     TradeRepublic,
+    /// The member signs in to xStation in the sidecar's remote browser; the session state is the
+    /// ticket that login leaves, and no password is seen or stored.
+    Xtb,
 }
 
 impl SidecarBank {
@@ -260,6 +263,7 @@ impl SidecarBank {
         SidecarBank::SocieteGenerale,
         SidecarBank::Sofidy,
         SidecarBank::TradeRepublic,
+        SidecarBank::Xtb,
     ];
 
     /// Stable source id shared by the scheduler, connector reports and MCP.
@@ -284,6 +288,7 @@ impl SidecarBank {
             Self::SocieteGenerale => "sg",
             Self::Sofidy => "sofidy",
             Self::TradeRepublic => "trade-republic",
+            Self::Xtb => "xtb",
         }
     }
 
@@ -322,7 +327,8 @@ impl SidecarBank {
             | SidecarBank::BourseDirect
             | SidecarBank::Bourso
             | SidecarBank::Fortuneo
-            | SidecarBank::Sofidy => error == SessionExpired,
+            | SidecarBank::Sofidy
+            | SidecarBank::Xtb => error == SessionExpired,
         }
     }
 
@@ -358,6 +364,7 @@ impl SidecarBank {
             SidecarBank::SocieteGenerale => "SOCIETE_GENERALE",
             SidecarBank::Sofidy => "SOFIDY",
             SidecarBank::TradeRepublic => "TRADE_REPUBLIC",
+            SidecarBank::Xtb => "XTB",
         }
     }
 
@@ -384,6 +391,7 @@ impl SidecarBank {
             SidecarBank::SocieteGenerale => "sg_",
             SidecarBank::Sofidy => "sofidy_",
             SidecarBank::TradeRepublic => "tr_",
+            SidecarBank::Xtb => "xtb_",
         }
     }
 
@@ -409,6 +417,7 @@ impl SidecarBank {
             SidecarBank::SocieteGenerale => "Société Générale",
             SidecarBank::Sofidy => "Sofidy",
             SidecarBank::TradeRepublic => "Trade Republic",
+            SidecarBank::Xtb => "XTB",
         }
     }
 
@@ -434,6 +443,7 @@ impl SidecarBank {
             SidecarBank::SocieteGenerale => "sg-auth",
             SidecarBank::Sofidy => "sofidy-auth",
             SidecarBank::TradeRepublic => "tr-auth",
+            SidecarBank::Xtb => "xtb-auth",
         }
     }
 
@@ -715,6 +725,21 @@ impl SidecarBank {
                     "Société Générale is temporarily unavailable",
                 ),
                 (InternalError, "Société Générale is temporarily unavailable"),
+            ],
+            SidecarBank::Xtb => &[
+                (
+                    SessionExpired,
+                    "The XTB session expired, reconnect to resume syncing",
+                ),
+                (
+                    AuthAttemptExpired,
+                    "The XTB sign-in attempt expired. Start again.",
+                ),
+                (PortfolioIncomplete, "XTB returned an incomplete portfolio"),
+                (UpstreamFormatChanged, "The XTB data format changed"),
+                (InvalidData, "XTB returned invalid account data"),
+                (UpstreamUnavailable, "XTB is temporarily unavailable"),
+                (InternalError, "XTB is temporarily unavailable"),
             ],
             SidecarBank::BourseDirect => &[
                 (InvalidCredentials, "Bourse Direct rejected the credentials"),

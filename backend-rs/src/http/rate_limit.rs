@@ -97,6 +97,9 @@ pub mod policies {
         PREMIERE_BRIQUE_WEBVIEW = "premiereBriqueWebviewBuckets": [10 / 15];
         GEOCODE = "geocodeBuckets": [60 / 1];
         FORTUNEO_AUTH = "fortuneoAuthBuckets": [5 / 15];
+        XTB_WEBVIEW = "xtbWebviewBuckets": [10 / 15];
+        // As AMEX_WEBVIEW_VIEW below.
+        XTB_WEBVIEW_VIEW = "xtbWebviewViewBuckets": [30 / 15];
         AMEX_WEBVIEW = "amexWebviewBuckets": [10 / 15];
         // The view socket reconnects by itself (5 s, doubling): a login needs a handful, a flood is refused.
         AMEX_WEBVIEW_VIEW = "amexWebviewViewBuckets": [30 / 15];

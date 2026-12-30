@@ -85,6 +85,14 @@ const FRAMEWORK_ROUTES: &[(&str, &str)] = &[
     ("POST", "/api/sg/sync"),
     ("GET", "/api/sg/status"),
     ("DELETE", "/api/sg/session"),
+    // The XTB connector, written after the Java backend.
+    ("POST", "/api/xtb/webview/start"),
+    ("GET", "/api/xtb/webview/status/{}"),
+    ("POST", "/api/xtb/webview/cancel/{}"),
+    ("GET", "/api/xtb/webview/view/{}"),
+    ("POST", "/api/xtb/sync"),
+    ("GET", "/api/xtb/status"),
+    ("DELETE", "/api/xtb/session"),
     // Taking a revoked access key off the list: the Java backend only revoked.
     ("DELETE", "/api/access-keys/revoked/{}"),
 ];
