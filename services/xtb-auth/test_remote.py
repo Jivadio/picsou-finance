@@ -41,6 +41,7 @@ def write_session_store(profile, url=APP, cookies=()):
 
 
 class FakeDisplay:
+    socket_path = "/nonexistent/vnc.sock"
     stopped = 0
 
     def alive(self):
@@ -50,10 +51,12 @@ class FakeDisplay:
         self.stopped += 1
 
 
-def cas(status=201,body=None, calls=None):
+def cas(status=201, body=None, calls=None, refused=()):
     def handler(request):
         if calls is not None:
             calls.append(request)
+        if json.loads(request.content)["tgt"] in refused:
+            return httpx.Response(404, json={})
         return httpx.Response(status, json={"serviceTicket": "ST-1-synthetic"} if body is None else body)
     return httpx.MockTransport(handler)
 
@@ -97,7 +100,9 @@ class TicketCookieTest(unittest.TestCase):
                 self.assertEqual(session.ticket_from_cookies(remote.xtb_cookies(profile)), expected)
 
 
-class LoginTest(unittest.IsolatedAsyncioTestCase):
+class SignInTestCase(unittest.IsolatedAsyncioTestCase):
+    """XTB's attempts over a fake display and a fake ticket service that refuses the tickets in `refused`."""
+
     async def asyncSetUp(self):
         root = tempfile.TemporaryDirectory()
         self.addCleanup(root.cleanup)
@@ -113,11 +118,16 @@ class LoginTest(unittest.IsolatedAsyncioTestCase):
         async def launcher(*_args, **_kwargs):
             return self.display
 
-        self.calls = []
+        self.calls, self.refused = [], set()
         self.attempts = remote.Attempts()
         self.attempts.launcher = launcher
-        self.attempts.transport = cas(calls=self.calls)
+        self.attempts.transport = cas(calls=self.calls, refused=self.refused)
         self.addAsyncCleanup(self.attempts.close_all)
+
+
+class LoginTest(SignInTestCase):
+    async def asyncSetUp(self):
+        await super().asyncSetUp()
         self.attempt = await self.attempts.start("member-1", 412, 860)
         self.profile = self.attempts.profile_dir("member-1")
 

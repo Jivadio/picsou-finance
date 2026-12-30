@@ -1,19 +1,14 @@
 import { ChartLineUp } from '@phosphor-icons/react'
 import { SidecarSessionPanel } from '@/components/sync/SidecarSessionPanel'
-import { remoteViewport } from '@/components/sync/remote-browser-viewport'
-import { xtbApi } from '@/features/sync/api'
 
 interface XtbPanelProps {
   onConnected?: () => void
 }
 
-const webview = {
-  start: () => xtbApi.startWebview(remoteViewport()),
-  getStatus: xtbApi.getWebviewStatus,
-  cancel: xtbApi.cancelWebview,
-}
-
-/** XTB: the member signs in on XTB's own page, in a remote browser. Nothing is typed in Picsou. */
+/**
+ * XTB: e-mail and password, then the code XTB sends. Remembered, the login signs in again by itself:
+ * Picsou's browser joins the member's trusted ones at XTB, which then asks for no code.
+ */
 export function XtbPanel({ onConnected }: XtbPanelProps = {}) {
   return (
     <SidecarSessionPanel
@@ -21,9 +16,8 @@ export function XtbPanel({ onConnected }: XtbPanelProps = {}) {
       translationPrefix="sync.xtb"
       fieldIdPrefix="xtb"
       loginIcon={ChartLineUp}
-      webview={webview}
-      remoteViewPath="/api/xtb/webview/view"
-      webviewOnly
+      otpRetryable
+      rememberCredentials
       onConnected={onConnected}
     />
   )

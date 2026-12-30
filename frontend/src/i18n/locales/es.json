@@ -2724,31 +2724,33 @@
     },
     "xtb": {
       "title": "XTB",
+      "login": "Correo electrónico",
+      "password": "Contraseña",
+      "remember": "Recordar mis credenciales (cifradas)",
+      "credentialsRemembered": "Credenciales recordadas (cifradas): Picsou vuelve a iniciar sesión solo cuando la sesión caduca. Desconéctese para olvidarlas.",
+      "connect": "Conectar",
       "connecting": "Conectando…",
+      "otpCode": "Código de verificación",
+      "otpPrompt": "Introduzca el código que XTB le ha enviado por SMS.",
+      "validate": "Validar el código",
+      "validating": "Validando…",
       "sync": "Sincronizar",
       "queued": "Sincronización en cola…",
       "syncing": "Sincronizando…",
       "syncSuccess": "Cuentas de XTB sincronizadas.",
       "clearSession": "Desconectar",
       "sessionActive": "Sesión activa",
-      "scope": "Sincroniza su PEA y sus cuentas de valores de XTB con sus posiciones (solo lectura). La sesión de XTB solo dura unas horas: vuelva a conectarse para actualizar sus cuentas después.",
+      "scope": "Sincroniza su PEA y sus cuentas de valores de XTB con sus posiciones (solo lectura). Una sesión de XTB solo dura unas horas. Recuerde sus credenciales para que Picsou vuelva a iniciar sesión solo: entonces añade su navegador, llamado «Picsou», a sus navegadores de confianza en XTB.",
       "errors": {
         "tooManyAttempts": "Demasiados intentos. Por favor, espere.",
+        "invalidCredentials": "XTB ha rechazado el correo electrónico o la contraseña.",
+        "invalidCode": "Código de verificación incorrecto. Compruébelo y vuelva a escribirlo.",
         "authAttemptExpired": "El intento de conexión ha caducado. Vuelva a empezar.",
         "sessionExpired": "La sesión de XTB ha caducado. Vuelva a conectarse.",
         "portfolioIncomplete": "XTB devolvió una cartera incompleta. Sus datos se han conservado.",
         "formatChanged": "XTB ha cambiado el formato de sus datos. Sus datos se han conservado.",
         "invalidData": "XTB devolvió datos incoherentes. Sus datos se han conservado.",
         "serverError": "No se pudo conectar con XTB. Inténtelo de nuevo."
-      },
-      "webview": {
-        "remoteWaiting": "Inicie sesión en XTB en el navegador de abajo.",
-        "hint": "Inicie sesión en el sitio de XTB, en un navegador que Picsou abre para usted. Si Firefox muestra sus condiciones de uso, haga clic primero en «Continue». Picsou no guarda ni su usuario ni su contraseña.",
-        "connect": "Conectar con XTB",
-        "reconnect": "Reconectar XTB",
-        "waiting": "Inicie sesión en la ventana de XTB…",
-        "waitingHint": "La ventana se cierra al iniciar sesión.",
-        "fetching": "Sesión iniciada, recuperando sus cuentas…"
       }
     }
   },

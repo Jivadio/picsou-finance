@@ -1,9 +1,11 @@
 ARG SIDECAR_BASE=picsou-sidecar-python
 FROM ${SIDECAR_BASE}
 
-# A plain Firefox the member drives through VNC, as for AMEX and Revolut
+# A plain Firefox on a VNC display, as for AMEX and Revolut
 # (docs/decisions/2026-11-26-amex-remote-browser-login.md).
 # Xvnc is the display and the VNC server in one process. No Xvfb, no Camoufox, no automation driver.
+# dbus, at-spi2-core and python3-gi (Debian's /usr/bin/python3) read field positions from Firefox's
+# accessibility tree, like a screen reader; the sign-in is typed over VNC.
 # Mozilla's own Firefox release, not Debian's ESR; its signing key is checked against
 # Mozilla's published fingerprint before use.
 ARG MOZILLA_KEY_FINGERPRINT=35BAA0B33E9EB396F59CA838C0BA5CE6DC6315A3
@@ -17,6 +19,7 @@ RUN apt-get update && apt-get install -y --no-install-recommends ca-certificates
     && printf 'Package: *\nPin: origin packages.mozilla.org\nPin-Priority: 1000\n' > /etc/apt/preferences.d/mozilla \
     && apt-get update && apt-get install -y --no-install-recommends \
         firefox tigervnc-standalone-server matchbox-window-manager fonts-dejavu fonts-liberation \
+        dbus at-spi2-core python3-gi gir1.2-atspi-2.0 \
     && apt-get purge -y gnupg wget && apt-get autoremove -y \
     && apt-get clean && rm -rf /var/lib/apt/lists/*
 
@@ -38,7 +41,7 @@ RUN groupadd -r xtb && useradd -r -g xtb -m -d /home/xtb xtb \
     && chown -R xtb:xtb /app /data /home/xtb
 USER xtb
 
-COPY --chown=xtb:xtb main.py remote.py session.py protocol.py portfolio.py ipax.py pea.py ./
+COPY --chown=xtb:xtb main.py remote.py signin.py session.py protocol.py portfolio.py ipax.py pea.py ./
 
 ENV XTB_PROFILES_DIR=/data/profiles
 VOLUME /data

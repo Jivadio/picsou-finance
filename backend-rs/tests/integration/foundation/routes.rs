@@ -86,10 +86,8 @@ const FRAMEWORK_ROUTES: &[(&str, &str)] = &[
     ("GET", "/api/sg/status"),
     ("DELETE", "/api/sg/session"),
     // The XTB connector, written after the Java backend.
-    ("POST", "/api/xtb/webview/start"),
-    ("GET", "/api/xtb/webview/status/{}"),
-    ("POST", "/api/xtb/webview/cancel/{}"),
-    ("GET", "/api/xtb/webview/view/{}"),
+    ("POST", "/api/xtb/auth/initiate"),
+    ("POST", "/api/xtb/auth/complete"),
     ("POST", "/api/xtb/sync"),
     ("GET", "/api/xtb/status"),
     ("DELETE", "/api/xtb/session"),

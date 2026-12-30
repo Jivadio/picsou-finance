@@ -1,6 +1,12 @@
--- XTB joins sidecar_session: one row per member, its encrypted sign-in ticket in session_state and no
--- stored credentials. Both CHECKs are rebuilt from the V184 definitions with XTB added; the sidecar
--- codes test keeps them equal to SidecarBank.
+-- XTB joins sidecar_session: one row per member, its encrypted sign-in ticket in session_state and,
+-- when the member asks to be remembered, the encrypted login. The CHECKs are rebuilt from their last
+-- definitions (V176, V184) with XTB added.
+
+ALTER TABLE sidecar_session DROP CONSTRAINT ck_sidecar_session_credentials;
+ALTER TABLE sidecar_session ADD CONSTRAINT ck_sidecar_session_credentials
+    CHECK (encrypted_credentials IS NULL
+        OR bank IN ('AMEX', 'BANQUE_POPULAIRE', 'BOURSO', 'CAISSE_EPARGNE', 'CIC', 'CMES', 'CORUM',
+                    'LINXEA', 'XTB'));
 
 ALTER TABLE sidecar_session DROP CONSTRAINT ck_sidecar_session_bank;
 ALTER TABLE sidecar_session ADD CONSTRAINT ck_sidecar_session_bank
@@ -107,8 +113,9 @@ ALTER TABLE sidecar_session ADD CONSTRAINT ck_sidecar_session_last_sync_error
             'INVALID_CREDENTIALS', 'INVALID_OTP', 'APP_VALIDATION_TIMEOUT',
             'APP_VALIDATION_CANCELLED', 'AUTH_ATTEMPT_EXPIRED', 'SESSION_EXPIRED',
             'INVALID_SESSION_STATE', 'RATE_LIMITED', 'UPSTREAM_FORMAT_CHANGED',
-            'INVALID_DATA', 'UPSTREAM_UNAVAILABLE', 'INTERNAL_ERROR'))        OR (bank = 'XTB' AND last_sync_error IN (
-            'SESSION_EXPIRED', 'AUTH_ATTEMPT_EXPIRED', 'PORTFOLIO_INCOMPLETE',
-            'UPSTREAM_FORMAT_CHANGED', 'INVALID_DATA', 'UPSTREAM_UNAVAILABLE',
-            'INTERNAL_ERROR'))
+            'INVALID_DATA', 'UPSTREAM_UNAVAILABLE', 'INTERNAL_ERROR'))
+        OR (bank = 'XTB' AND last_sync_error IN (
+            'INVALID_CREDENTIALS', 'INVALID_OTP', 'SESSION_EXPIRED',
+            'AUTH_ATTEMPT_EXPIRED', 'PORTFOLIO_INCOMPLETE', 'UPSTREAM_FORMAT_CHANGED',
+            'INVALID_DATA', 'UPSTREAM_UNAVAILABLE', 'INTERNAL_ERROR'))
     );

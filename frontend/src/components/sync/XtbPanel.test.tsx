@@ -4,79 +4,56 @@ import { fireEvent, render, screen, waitFor } from '@testing-library/react'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 
 const { apiGet, apiPost } = vi.hoisted(() => ({ apiGet: vi.fn(), apiPost: vi.fn() }))
-
-vi.mock('@/lib/api-client', () => ({
-  api: { get: apiGet, post: apiPost, delete: vi.fn() },
-}))
-
-vi.mock('react-i18next', () => ({
-  useTranslation: () => ({ t: (key: string) => key }),
-}))
-
-const { view } = vi.hoisted(() => ({ view: vi.fn() }))
-vi.mock('@novnc/novnc', () => ({
-  default: class {
-    constructor(_target: unknown, url: string) {
-      view(url)
-    }
-    sendKey = vi.fn()
-    disconnect = vi.fn()
-    addEventListener = vi.fn()
-  },
-}))
+vi.mock('@/lib/api-client', () => ({ api: { get: apiGet, post: apiPost, delete: vi.fn() } }))
+vi.mock('react-i18next', () => ({ useTranslation: () => ({ t: (key: string) => key }) }))
 
 const { XtbPanel } = await import('./XtbPanel')
 
 const DISCONNECTED = {
-  isActive: false,
-  syncStatus: 'IDLE',
-  lastSyncStartedAt: null,
-  lastSyncCompletedAt: null,
-  lastSyncError: null,
+  isActive: false, syncStatus: 'IDLE', lastSyncStartedAt: null, lastSyncCompletedAt: null, lastSyncError: null,
+  credentialsRemembered: false,
 }
+const CONNECTED = { ...DISCONNECTED, isActive: true, syncStatus: 'QUEUED', credentialsRemembered: true }
 
-function renderPanel() {
-  const client = new QueryClient({
-    defaultOptions: { queries: { retry: false }, mutations: { retry: false } },
-  })
-  return render(
-    <QueryClientProvider client={client}>
-      <XtbPanel />
-    </QueryClientProvider>,
-  )
+function type(label: RegExp, value: string) {
+  fireEvent.change(screen.getByLabelText(label), { target: { value } })
 }
 
 describe('XtbPanel', () => {
   beforeEach(() => {
-    vi.clearAllMocks()
+    vi.resetAllMocks()
   })
 
-  it('opens the remote browser on XTB and asks for no credentials', async () => {
-    apiGet.mockResolvedValue({ data: { ...DISCONNECTED, webviewLoginSupported: true } })
-    apiPost.mockResolvedValue({
-      data: { processId: 'p-1', status: 'WAITING_LOGIN', remoteView: true },
-    })
-    renderPanel()
-
-    fireEvent.click(await screen.findByRole('button', { name: 'sync.xtb.webview.connect' }))
-
-    await waitFor(() =>
-      expect(apiPost).toHaveBeenCalledWith('/xtb/webview/start', {
-        viewport: expect.objectContaining({ width: expect.any(Number) }),
-      }),
-    )
-    await waitFor(() =>
-      expect(view).toHaveBeenCalledWith(expect.stringContaining('/api/xtb/webview/view/p-1')),
-    )
-    expect(document.querySelector('input[type="password"]')).toBeNull()
-  })
-
-  it('shows no login form where the remote browser is missing', async () => {
+  it('signs in with the login, keeps the code form after a wrong code, and says the login is remembered', async () => {
     apiGet.mockResolvedValue({ data: DISCONNECTED })
-    renderPanel()
+    apiPost.mockImplementation((url: string, body: { code?: string }) => {
+      if (url === '/xtb/auth/initiate') {
+        return Promise.resolve({ data: { processId: 'p-1', mfaRequired: true, mfaType: 'SMS' } })
+      }
+      if (body.code === '000000') return Promise.reject({ response: { status: 422, data: { code: 'INVALID_OTP' } } })
+      apiGet.mockResolvedValue({ data: CONNECTED })
+      return Promise.resolve({ data: CONNECTED })
+    })
+    const client = new QueryClient({ defaultOptions: { queries: { retry: false }, mutations: { retry: false } } })
+    render(<QueryClientProvider client={client}><XtbPanel /></QueryClientProvider>)
 
-    expect(await screen.findByText('sync.xtb.scope')).toBeInTheDocument()
-    expect(document.querySelector('form')).toBeNull()
-    expect(screen.queryByRole('button', { name: 'sync.xtb.webview.connect' })).toBeNull()
+    await screen.findByLabelText(/sync\.xtb\.login/)
+    type(/sync\.xtb\.login/, 'a@example.com')
+    type(/sync\.xtb\.password/, 'secret')
+    fireEvent.click(screen.getByLabelText(/sync\.xtb\.remember/))
+    fireEvent.submit(document.querySelector('form')!)
+
+    await screen.findByLabelText(/sync\.xtb\.otpCode/)
+    expect(apiPost).toHaveBeenCalledWith('/xtb/auth/initiate', {
+      login: 'a@example.com', password: 'secret', remember: true,
+    })
+    type(/sync\.xtb\.otpCode/, '000000')
+    fireEvent.submit(document.querySelector('form')!)
+    expect(await screen.findByText('sync.xtb.errors.invalidCode')).toBeInTheDocument()
+
+    type(/sync\.xtb\.otpCode/, '123456')
+    fireEvent.submit(document.querySelector('form')!)
+    expect(await screen.findByText('sync.xtb.credentialsRemembered')).toBeInTheDocument()
+    await waitFor(() => expect(document.querySelector('form')).toBeNull())
   })
 })

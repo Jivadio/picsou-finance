@@ -2018,12 +2018,8 @@ handlers.set(key('POST', '/amex/webview/cancel/:processId'), () => ({
   cancelled: true,
 }))
 handlers.set(key('GET', '/xtb/status'), () => demoIdleSidecar)
-handlers.set(key('POST', '/xtb/webview/start'), () => ({ processId: 'demo', status: 'WAITING_LOGIN' }))
-handlers.set(key('GET', '/xtb/webview/status/:processId'), () => ({
-  status: 'SYNCING',
-  session: { ...demoIdleSidecar, isActive: true, syncStatus: 'SUCCESS' },
-}))
-handlers.set(key('POST', '/xtb/webview/cancel/:processId'), () => ({ cancelled: true }))
+handlers.set(key('POST', '/xtb/auth/initiate'), () => ({ processId: 'demo', mfaRequired: true, mfaType: 'SMS' }))
+handlers.set(key('POST', '/xtb/auth/complete'), () => ({ ...demoIdleSidecar, isActive: true, syncStatus: 'SUCCESS' }))
 handlers.set(key('GET', '/corum/status'), () => demoIdleSidecar)
 handlers.set(key('GET', '/sofidy/status'), () => demoIdleSidecar)
 // La Première Brique — one sign-in call, no second factor: Connect ends on an active session.

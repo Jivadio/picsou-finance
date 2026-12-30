@@ -545,7 +545,7 @@ cookie values and expiry dates within the same scope. The job reports the
 error without importing a portfolio. Yomoni commits a rotated token directly
 against the member's connection revision before requesting the portfolio.
 
-BoursoBank, CIC, CMES and CORUM also use `SyncTemplate::save_renewal` after
+BoursoBank, CIC, CMES, CORUM and XTB also use `SyncTemplate::save_renewal` after
 their existing authorised sign-in flow. The write requires the same member,
 bank and active running session. If stale recovery has already queued the
 next attempt, the previous worker cannot fail that attempt. Neither path

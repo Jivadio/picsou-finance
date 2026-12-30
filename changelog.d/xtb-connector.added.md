@@ -1,4 +1,4 @@
 - **XTB joins the connectors.** Picsou imports your XTB PEA and trading accounts, with their share and ETF
-  positions, read-only. You sign in on XTB's own page, in a Firefox shown inside Picsou, so your password is
-  never seen or stored. The session lasts a few hours: sign in again when you want fresh figures. Enable the
-  `xtb` Compose profile; Picsou Desktop does not offer it.
+  positions, read-only. Sign in with your e-mail, your password and the code XTB sends. A session lasts a few
+  hours: let Picsou remember your login, encrypted, and it signs in again by itself. Enable the `xtb` Compose
+  profile; Picsou Desktop does not offer it.

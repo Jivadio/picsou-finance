@@ -558,7 +558,7 @@ networkPolicy:
     enabled: true
     dnsNamespace: kube-system
     extraBlockedCidrs: []
-  # xtb-auth runs a Firefox a member drives too: same policy as amexEgress.
+  # xtb-auth signs in through a Firefox too: same policy as amexEgress.
   xtbEgress:
     enabled: true
     dnsNamespace: kube-system

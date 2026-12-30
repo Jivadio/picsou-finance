@@ -3110,31 +3110,33 @@
     },
     "xtb": {
       "title": "XTB",
+      "login": "E-mail",
+      "password": "Mot de passe",
+      "remember": "Mémoriser mes identifiants (chiffrés)",
+      "credentialsRemembered": "Identifiants mémorisés (chiffrés)\u00a0: Picsou se reconnecte seul quand la session expire. Déconnectez pour les oublier.",
+      "connect": "Se connecter",
       "connecting": "Connexion en cours…",
+      "otpCode": "Code de vérification",
+      "otpPrompt": "Saisissez le code que XTB vous a envoyé par SMS.",
+      "validate": "Valider le code",
+      "validating": "Validation en cours…",
       "sync": "Synchroniser",
       "queued": "Synchronisation en attente…",
       "syncing": "Synchronisation en cours…",
       "syncSuccess": "Comptes XTB synchronisés.",
       "clearSession": "Déconnecter",
       "sessionActive": "Session active",
-      "scope": "Synchronise votre PEA et vos comptes-titres XTB avec leurs positions (lecture seule). La session XTB ne dure que quelques heures : reconnectez-vous pour actualiser vos comptes ensuite.",
+      "scope": "Synchronise votre PEA et vos comptes-titres XTB avec leurs positions (lecture seule). Une session XTB ne dure que quelques heures. Mémorisez vos identifiants pour que Picsou se reconnecte seul\u00a0: il ajoute alors son navigateur, nommé «\u00a0Picsou\u00a0», à vos navigateurs de confiance chez XTB.",
       "errors": {
         "tooManyAttempts": "Trop de tentatives. Veuillez patienter.",
+        "invalidCredentials": "XTB a refusé l’e-mail ou le mot de passe.",
+        "invalidCode": "Code de vérification incorrect. Vérifiez-le et saisissez-le à nouveau.",
         "authAttemptExpired": "La tentative de connexion a expiré. Recommencez.",
         "sessionExpired": "La session XTB a expiré. Reconnectez-vous.",
         "portfolioIncomplete": "XTB a renvoyé un portefeuille incomplet. Vos données ont été conservées.",
         "formatChanged": "XTB a changé le format de ses données. Vos données ont été conservées.",
         "invalidData": "XTB a renvoyé des données incohérentes. Vos données ont été conservées.",
         "serverError": "Impossible de joindre XTB. Veuillez réessayer."
-      },
-      "webview": {
-        "remoteWaiting": "Connectez-vous à XTB dans le navigateur ci-dessous.",
-        "hint": "Connectez-vous sur le site de XTB, dans un navigateur que Picsou ouvre pour vous. Si Firefox affiche ses conditions d’utilisation, cliquez d’abord sur « Continue ». Picsou n’enregistre ni votre identifiant ni votre mot de passe.",
-        "connect": "Se connecter à XTB",
-        "reconnect": "Reconnecter XTB",
-        "waiting": "Connectez-vous dans la fenêtre XTB…",
-        "waitingHint": "La fenêtre se ferme une fois la connexion établie.",
-        "fetching": "Connexion réussie, récupération de vos comptes…"
       }
     }
   },

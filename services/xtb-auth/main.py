@@ -1,9 +1,8 @@
-"""Read-only XTB sidecar: remote-browser login, then accounts over xStation's data socket.
+"""Read-only XTB sidecar: sign-in, then accounts over xStation's data socket.
 
 XTB closed its public API on 14 March 2025. What remains is the protocol of its own web
-app, xStation 5, whose sign-in page refuses automated browsers. The member signs in by
-hand in a plain Firefox shown through VNC (`/remote/*`, remote.py): Picsou never sees the
-password, and any second factor XTB asks for works. The ticket that login leaves
+app, xStation 5. The member's e-mail, password and one-time code are typed into its sign-in
+page, in a plain Firefox (remote.py, signin.py). The ticket that login leaves
 (session.py) opens the socket xStation reads its figures from (protocol.py), and
 portfolio.py turns them into accounts. A PEA is not on that socket: pea.py reads it from
 XTB's newer API (ipax.py) with the same ticket.

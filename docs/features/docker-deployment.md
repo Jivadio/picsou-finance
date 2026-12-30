@@ -231,7 +231,7 @@ applies through `SidecarBaseUrl`.
 
 ### AMEX, Revolut and XTB sidecar networks
 
-`amex-auth`, `revolut-auth` and `xtb-auth` run a Firefox a member drives, so each is isolated like Fortuneo: its
+`amex-auth`, `revolut-auth` and `xtb-auth` sign in through a Firefox on the bank's site, so each is isolated like Fortuneo: its
 API is on its own internal network (`amex-auth-net`, `revolut-auth-net`, `xtb-auth-net`), shared only with the
 application, and an egress network (`amex-egress`, `revolut-egress`, `xtb-egress`) gives it outbound access to
 its provider. No other container joins these networks, and the sidecars do not share one.

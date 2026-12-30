@@ -267,6 +267,7 @@ fn sync_exception_status_recognizes_only_exact_connector_authentication_codes() 
         ("sg", InvalidCredentials),
         ("sg", InvalidSessionState),
         ("xtb", SessionExpired),
+        ("xtb", InvalidCredentials),
     ] {
         assert_eq!(
             coded(source, code),

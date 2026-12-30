@@ -104,12 +104,6 @@ const neverInitiated: (vars: Credentials) => Promise<SidecarAuthInitResponse> = 
 const neverCompletedAmex: (vars: SecondFactor) => Promise<AmexSessionStatus> = () =>
   Promise.reject(new Error('American Express logs in through the remote browser only'))
 
-const neverTypedXtb: (vars: Credentials) => Promise<SidecarAuthInitResponse> = () =>
-  Promise.reject(new Error('XTB logs in through the remote browser only'))
-
-const neverCompletedXtb: (vars: SecondFactor) => Promise<SidecarSessionStatus> = () =>
-  Promise.reject(new Error('XTB logs in through the remote browser only'))
-
 const neverCompleted: (vars: SecondFactor) => Promise<CorumSessionStatus> = () =>
   Promise.reject(new Error('CORUM requires no second factor'))
 
@@ -335,12 +329,8 @@ export const sidecarProviders = {
   xtb: {
     queryKey: syncKeys.xtb(),
     refreshOnSuccess: PORTFOLIO_VIEWS,
-    getStatus: () => xtbApi.getStatus(),
-    // The login only runs in the remote browser: the panel requires these two.
-    initiate: neverTypedXtb,
-    complete: neverCompletedXtb,
-    sync: () => xtbApi.sync(),
-    clear: () => xtbApi.clearSession(),
+    ...loginFlow(xtbApi),
+    initiate: ({ login, password, remember }: Credentials) => xtbApi.initiateAuth(login, password, remember === true),
   },
 } as const satisfies Record<string, SidecarProviderEntry>
 
@@ -368,7 +358,7 @@ export const panelFields = {
   corum: {},
   premiereBrique: {},
   sg: { loginDigits: 8 },
-  xtb: {},
+  xtb: { otp: [4, 8] },
 } satisfies Record<PanelProviderId, { otp?: [number, number]; loginDigits?: number }>
 
 /** What `SidecarSessionPanel` reads from an entry: a login answer, then session statuses. */

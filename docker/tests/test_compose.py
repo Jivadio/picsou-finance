@@ -112,7 +112,7 @@ class ComposeDatabaseIsolationTest(unittest.TestCase):
 
 
 class ComposeRemoteBrowserNetworkIsolationTest(unittest.TestCase):
-    """amex-auth, revolut-auth and xtb-auth run member-driven browsers: each API stays on a network shared with the app only."""
+    """amex-auth, revolut-auth and xtb-auth sign in through a Firefox: each API stays on a network shared with the app only."""
 
     REMOTE_BROWSERS = ("amex", "revolut", "xtb")
 

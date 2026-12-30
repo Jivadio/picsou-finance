@@ -2724,31 +2724,33 @@
     },
     "xtb": {
       "title": "XTB",
+      "login": "E-Mail",
+      "password": "Passwort",
+      "remember": "Meine Zugangsdaten speichern (verschlüsselt)",
+      "credentialsRemembered": "Zugangsdaten gespeichert (verschlüsselt): Picsou meldet sich selbst neu an, wenn die Sitzung abläuft. Trennen, um sie zu löschen.",
+      "connect": "Verbinden",
       "connecting": "Verbindung wird hergestellt…",
+      "otpCode": "Bestätigungscode",
+      "otpPrompt": "Geben Sie den Code ein, den XTB Ihnen per SMS geschickt hat.",
+      "validate": "Code bestätigen",
+      "validating": "Wird geprüft…",
       "sync": "Synchronisieren",
       "queued": "Synchronisierung in Warteschlange…",
       "syncing": "Synchronisierung läuft…",
       "syncSuccess": "XTB-Konten synchronisiert.",
       "clearSession": "Trennen",
       "sessionActive": "Sitzung aktiv",
-      "scope": "Synchronisiert Ihr PEA und Ihre Wertpapierdepots bei XTB mit ihren Positionen (nur lesend). Eine XTB-Sitzung hält nur wenige Stunden: Melden Sie sich danach erneut an, um Ihre Konten zu aktualisieren.",
+      "scope": "Synchronisiert Ihr PEA und Ihre Wertpapierdepots bei XTB mit ihren Positionen (nur lesend). Eine XTB-Sitzung hält nur wenige Stunden. Speichern Sie Ihre Zugangsdaten, damit Picsou sich selbst neu anmeldet: Es fügt dann seinen Browser namens „Picsou“ Ihren vertrauenswürdigen Browsern bei XTB hinzu.",
       "errors": {
         "tooManyAttempts": "Zu viele Versuche. Bitte warten Sie.",
+        "invalidCredentials": "XTB hat die E-Mail oder das Passwort abgelehnt.",
+        "invalidCode": "Falscher Bestätigungscode. Prüfen Sie ihn und geben Sie ihn erneut ein.",
         "authAttemptExpired": "Der Anmeldeversuch ist abgelaufen. Bitte neu beginnen.",
         "sessionExpired": "Die XTB-Sitzung ist abgelaufen. Bitte erneut verbinden.",
         "portfolioIncomplete": "XTB hat ein unvollständiges Portfolio geliefert. Ihre Daten wurden behalten.",
         "formatChanged": "XTB hat sein Datenformat geändert. Ihre Daten wurden behalten.",
         "invalidData": "XTB hat widersprüchliche Daten geliefert. Ihre Daten wurden behalten.",
         "serverError": "XTB ist nicht erreichbar. Bitte versuchen Sie es erneut."
-      },
-      "webview": {
-        "remoteWaiting": "Melden Sie sich im Browser unten bei XTB an.",
-        "hint": "Melden Sie sich auf der Website von XTB an, in einem Browser, den Picsou für Sie öffnet. Zeigt Firefox seine Nutzungsbedingungen, klicken Sie zuerst auf „Continue“. Picsou speichert weder Ihre Kennung noch Ihr Passwort.",
-        "connect": "Bei XTB anmelden",
-        "reconnect": "XTB erneut verbinden",
-        "waiting": "Melden Sie sich im XTB-Fenster an…",
-        "waitingHint": "Das Fenster schließt sich nach der Anmeldung.",
-        "fetching": "Angemeldet, Konten werden abgerufen…"
       }
     }
   },

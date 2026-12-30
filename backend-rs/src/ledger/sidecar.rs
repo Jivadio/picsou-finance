@@ -236,8 +236,8 @@ pub enum SidecarBank {
     /// holds only the refresh cookie, the device cookie and the subject. `INVALID_SESSION_STATE`
     /// ends the session, as a refresh cookie the sidecar cannot read can never be renewed.
     TradeRepublic,
-    /// The member signs in to xStation in the sidecar's remote browser; the session state is the
-    /// ticket that login leaves, and no password is seen or stored.
+    /// The sidecar types the login on XTB's own page; the session state is the ticket it leaves.
+    /// The login is stored only when the member asks to be remembered.
     Xtb,
 }
 
@@ -313,7 +313,7 @@ impl SidecarBank {
             | SidecarBank::PremiereBrique
             | SidecarBank::SocieteGenerale
             | SidecarBank::TradeRepublic => matches!(error, SessionExpired | InvalidSessionState),
-            SidecarBank::Natixis | SidecarBank::Corum | SidecarBank::Linxea => {
+            SidecarBank::Natixis | SidecarBank::Corum | SidecarBank::Linxea | SidecarBank::Xtb => {
                 matches!(error, SessionExpired | InvalidCredentials)
             }
             // A sync only meets ActionRequired when it logs in again with the stored password.
@@ -327,8 +327,7 @@ impl SidecarBank {
             | SidecarBank::BourseDirect
             | SidecarBank::Bourso
             | SidecarBank::Fortuneo
-            | SidecarBank::Sofidy
-            | SidecarBank::Xtb => error == SessionExpired,
+            | SidecarBank::Sofidy => error == SessionExpired,
         }
     }
 
@@ -727,6 +726,8 @@ impl SidecarBank {
                 (InternalError, "Société Générale is temporarily unavailable"),
             ],
             SidecarBank::Xtb => &[
+                (InvalidCredentials, "XTB rejected the credentials"),
+                (InvalidOtp, "XTB rejected the verification code"),
                 (
                     SessionExpired,
                     "The XTB session expired, reconnect to resume syncing",

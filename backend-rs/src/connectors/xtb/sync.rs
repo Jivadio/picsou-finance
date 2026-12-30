@@ -1,245 +1,51 @@
 //! The XTB sidecar calls, the validation of a portfolio (all or nothing) and its write over the
-//! member's accounts. The sign-in follows the AMEX one (`connectors::amex`), without its stored
-//! credentials and without the Desktop WebView.
+//! member's accounts. The sign-in is in [`super::login`].
 
 use std::collections::{HashMap, HashSet};
-use std::sync::{Arc, Mutex, MutexGuard};
 use std::time::Duration;
 
 use async_trait::async_trait;
 use chrono::{DateTime, Utc};
 use rust_decimal::Decimal;
-use serde::{Deserialize, Serialize};
-use serde_json::{Value, json};
+use serde::Deserialize;
+use serde_json::json;
 
+use super::login;
 use crate::AppState;
 use crate::connectors::sidecar::portfolio::{self, PortfolioAccount};
-use crate::connectors::sidecar::remote_view::{self, Viewport};
 use crate::connectors::sidecar::template::error;
 use crate::connectors::sidecar::{
-    CallError, JobResult, SessionStatusResponse, SidecarClient, SidecarHttp, SidecarSession,
+    JobError, JobResult, SessionStatusResponse, SidecarClient, SidecarHttp, SidecarSession,
     SyncError, SyncJob, SyncStrategy, SyncTemplate,
 };
-use crate::db::{AsDbHandle, DbHandle};
-use crate::error::{AppError, AppResult};
+use crate::db::DbHandle;
+use crate::error::AppResult;
 use crate::ledger::accounts;
 use crate::ledger::model::{AccountType, HoldingDraft};
 use crate::ledger::prices::prefetch_rates;
 use crate::ledger::providers::XTB as PROVIDER;
 use crate::ledger::sidecar::{SidecarBank, SidecarErrorCode, SourceSyncResult};
-use crate::ledger::sync_values::{clean, limit, sum_complete};
-use crate::native_sidecars::is_native_url;
+use crate::ledger::sync_values::{limit, sum_complete};
 
-const BANK: SidecarBank = SidecarBank::Xtb;
+pub(super) const BANK: SidecarBank = SidecarBank::Xtb;
 const ACCOUNTS_TIMEOUT: Duration = Duration::from_secs(90);
-const WEBVIEW_TIMEOUT: Duration = Duration::from_secs(30);
-/// The sidecar keeps a remote-browser attempt 10 minutes.
-const ATTEMPT_SECONDS: i64 = 660;
 
-/// The sign-in runs in the sidecar's own Firefox, which Picsou Desktop does not ship.
-fn webview_supported(state: &AppState) -> bool {
-    let base = state.connectors.base_url(BANK.service_name());
-    !state.config.desktop.eq_ignore_ascii_case("true") && !base.is_empty() && !is_native_url(base)
-}
-
-fn status_of(state: &AppState, session: &SidecarSession) -> SessionStatusResponse {
-    SessionStatusResponse::of(session).with_webview_supported(webview_supported(state))
-}
-
-/// One Firefox profile per member, so a device XTB trusts stays known.
-fn profile_key(member_id: i64) -> String {
-    format!("member-{member_id}")
-}
-
-#[derive(Debug, Clone)]
-struct PendingLogin {
-    member_id: i64,
-    deadline: DateTime<Utc>,
-    generation: u64,
-}
-
-#[derive(Default)]
-struct LoginMaps {
-    pending: HashMap<String, PendingLogin>,
-    /// Bumped by a disconnect, which voids the sign-ins started before it.
-    generations: HashMap<i64, u64>,
-}
-
-#[derive(Default)]
-struct Logins {
-    maps: Mutex<LoginMaps>,
-    /// Held while a sign-in stores its session or a disconnect runs, never both.
-    write: Arc<tokio::sync::Mutex<()>>,
-}
-
-impl Logins {
-    fn maps(&self) -> MutexGuard<'_, LoginMaps> {
-        self.maps
-            .lock()
-            .unwrap_or_else(std::sync::PoisonError::into_inner)
-    }
-
-    fn generation(&self, member_id: i64) -> u64 {
-        let maps = self.maps();
-        maps.generations.get(&member_id).copied().unwrap_or(0)
-    }
-
-    fn evict_expired(&self, now: DateTime<Utc>) -> usize {
-        let mut maps = self.maps();
-        let before = maps.pending.len();
-        maps.pending.retain(|_, p| p.deadline > now);
-        before - maps.pending.len()
-    }
-
-    fn remove(&self, process_id: &str) -> Option<PendingLogin> {
-        self.maps().pending.remove(process_id)
-    }
-
-    fn owned(
-        &self,
-        process_id: &str,
-        member_id: i64,
-        now: DateTime<Utc>,
-    ) -> Result<PendingLogin, SyncError> {
-        self.maps()
-            .pending
-            .get(process_id)
-            .filter(|p| p.member_id == member_id && p.deadline > now)
-            .cloned()
-            .ok_or_else(attempt_expired)
-    }
-
-    fn require_generation(&self, member_id: i64, generation: u64) -> Result<(), SyncError> {
-        if self.generation(member_id) == generation {
-            Ok(())
-        } else {
-            Err(attempt_expired())
-        }
+pub(super) fn status_of(session: &SidecarSession) -> SessionStatusResponse {
+    SessionStatusResponse {
+        credentials_remembered: Some(session.encrypted_credentials.is_some()),
+        ..SessionStatusResponse::of(session)
     }
 }
 
-fn attempt_expired() -> SyncError {
-    error(
-        SidecarErrorCode::AuthAttemptExpired,
-        "XTB sign-in attempt expired",
-    )
-}
-
-fn logins(state: &AppState) -> Arc<Logins> {
-    state.connectors.jobs.local::<Logins>("xtb-webview")
-}
-
-/// The scheduled sweep of abandoned sign-ins.
-pub fn evict_expired_pending_logins(state: &AppState) -> usize {
-    logins(state).evict_expired(state.clock.now())
-}
-
-/// Held while a removal runs, so no sign-in stores its session in between.
-pub async fn write_lock_owned(state: &AppState) -> tokio::sync::OwnedMutexGuard<()> {
-    Arc::clone(&logins(state).write).lock_owned().await
-}
-
-/// Voids the member's sign-ins in flight; the caller holds the write lock. Returns the browsers
-/// they left open, for [`close_logins`].
-pub fn forget_member(state: &AppState, member_id: i64) -> Vec<String> {
-    let logins = logins(state);
-    let mut maps = logins.maps();
-    *maps.generations.entry(member_id).or_insert(0) += 1;
-    let open = maps
-        .pending
-        .iter()
-        .filter(|(_, p)| p.member_id == member_id)
-        .map(|(id, _)| id.clone())
-        .collect();
-    maps.pending.retain(|_, p| p.member_id != member_id);
-    open
-}
-
-/// Once the connection is removed: closes its browsers, then deletes the member's Firefox profile.
-pub async fn close_logins(state: &AppState, member_id: i64, process_ids: Vec<String>) {
-    for process_id in process_ids {
-        cancel_remote(state, &process_id).await;
-    }
-    // Best effort: `reconcile_remote_profiles` retries it later.
-    remote_post(
-        state,
-        "/remote/forget",
-        &json!({ "profileKey": profile_key(member_id) }),
-    )
-    .await;
-}
-
-#[derive(Debug, Serialize)]
-#[serde(rename_all = "camelCase")]
-pub struct WebviewStartResponse {
-    process_id: String,
-    status: String,
-    remote_view: bool,
-}
-
-#[derive(Debug, Default, Deserialize)]
-pub struct WebviewStartRequest {
-    pub viewport: Option<Viewport>,
-}
-
-#[serde_with::skip_serializing_none]
-#[derive(Debug, Serialize)]
-#[serde(rename_all = "camelCase")]
-pub struct WebviewStatusResponse {
-    status: String,
-    error_code: Option<SidecarErrorCode>,
-    session: Option<SessionStatusResponse>,
-}
-
-impl WebviewStatusResponse {
-    fn of(status: &str) -> Self {
-        Self {
-            status: status.to_owned(),
-            error_code: None,
-            session: None,
-        }
-    }
-}
-
-#[derive(Debug, Serialize)]
-pub struct WebviewCancelResponse {
-    cancelled: bool,
-}
-
-#[derive(Debug, Default, Deserialize)]
-#[serde(rename_all = "camelCase", default)]
-struct RemoteStart {
-    process_id: Option<String>,
-    status: Option<String>,
-}
-
-#[derive(Default, Deserialize)]
-#[serde(rename_all = "camelCase", default)]
-struct RemoteStatus {
-    status: Option<String>,
-    session_state: Option<String>,
-    error_code: Option<String>,
-}
-
-fn require_webview(state: &AppState) -> AppResult<()> {
-    if webview_supported(state) {
-        Ok(())
-    } else {
-        Err(AppError::NotFound(
-            "XTB sign-in is not available: no sidecar is configured".to_owned(),
-        ))
-    }
-}
-
-fn client(state: &AppState) -> SidecarClient {
+pub(super) fn client(state: &AppState) -> SidecarClient {
     SidecarClient::new(state, BANK, SidecarErrorCode::AuthAttemptExpired)
 }
 
-fn http(state: &AppState) -> SidecarHttp {
+pub(super) fn http(state: &AppState) -> SidecarHttp {
     SidecarHttp::new(state, BANK.service_name(), BANK.label())
 }
 
-fn template() -> SyncTemplate<Strategy> {
+pub(super) fn template() -> SyncTemplate<Strategy> {
     SyncTemplate::new(BANK, Strategy, true)
 }
 
@@ -308,6 +114,19 @@ impl PreparedAccount {
     }
 }
 
+async fn fetch_accounts(state: &AppState, ticket: &str) -> JobResult<Vec<AccountData>> {
+    Ok(client(state)
+        .post_for_list(
+            "/accounts",
+            &json!({ "sessionState": ticket }),
+            ACCOUNTS_TIMEOUT,
+            "Could not fetch the XTB portfolio",
+            SidecarErrorCode::PortfolioIncomplete,
+            "XTB returned no account",
+        )
+        .await?)
+}
+
 pub struct Strategy;
 
 #[async_trait]
@@ -315,20 +134,19 @@ impl SyncStrategy for Strategy {
     type Prepared = Vec<PreparedAccount>;
 
     async fn fetch(&self, state: &AppState, job: &SyncJob) -> JobResult<Vec<PreparedAccount>> {
-        let fetched: Vec<AccountData> = job
-            .read_snapshot(state, || async {
-                client(state)
-                    .post_for_list(
-                        "/accounts",
-                        &json!({ "sessionState": job.plain_state }),
-                        ACCOUNTS_TIMEOUT,
-                        "Could not fetch the XTB portfolio",
-                        SidecarErrorCode::PortfolioIncomplete,
-                        "XTB returned no account",
-                    )
-                    .await
-            })
-            .await?;
+        let first = job
+            .read_snapshot(state, || fetch_accounts(state, &job.plain_state))
+            .await;
+        let fetched = match first {
+            Err(JobError::Sync(e))
+                if template().code_of(&e) == SidecarErrorCode::SessionExpired =>
+            {
+                // Once per run, never a loop: a second refusal ends it.
+                let ticket = login::sign_in_again(state, job).await?;
+                fetch_accounts(state, &ticket).await?
+            }
+            other => other?,
+        };
         let rates = euro_rates(state, &fetched).await?;
         Ok(prepare_accounts(fetched, &rates)?)
     }
@@ -350,6 +168,19 @@ impl SyncStrategy for Strategy {
 
     fn describe(&self, prepared: &Vec<PreparedAccount>) -> String {
         format!("accounts={}", prepared.len())
+    }
+
+    /// XTB may lock the login: a refused password is not typed again by every scheduled sync.
+    async fn on_failure(
+        &self,
+        _conn: &mut DbHandle<'_>,
+        session: &mut SidecarSession,
+        code: SidecarErrorCode,
+    ) -> JobResult<()> {
+        if code == SidecarErrorCode::InvalidCredentials {
+            session.encrypted_credentials = None;
+        }
+        Ok(())
     }
 }
 
@@ -550,263 +381,17 @@ async fn write_account(
 }
 
 pub async fn queue_sync(state: &AppState, member_id: i64) -> AppResult<SessionStatusResponse> {
-    Ok(status_of(
-        state,
-        &template().queue(state, member_id, false).await?,
-    ))
+    Ok(status_of(&template().queue(state, member_id, false).await?))
 }
 
 pub async fn get_status(state: &AppState, member_id: i64) -> AppResult<SessionStatusResponse> {
     Ok(match template().find(state, member_id).await? {
-        Some(found) => status_of(state, &found),
-        None => SessionStatusResponse::inactive().with_webview_supported(webview_supported(state)),
+        Some(found) => status_of(&found),
+        None => SessionStatusResponse {
+            credentials_remembered: Some(false),
+            ..SessionStatusResponse::inactive()
+        },
     })
-}
-
-pub async fn clear_session(state: &AppState, member_id: i64) -> AppResult<()> {
-    let open = {
-        let _write = write_lock_owned(state).await;
-        let open = forget_member(state, member_id);
-        template().clear(state, member_id).await?;
-        open
-    };
-    close_logins(state, member_id, open).await;
-    Ok(())
-}
-
-/// A call whose failure changes nothing for the member: logged without the sidecar's text.
-async fn remote_post(state: &AppState, path: &str, body: &Value) -> Option<Value> {
-    if !webview_supported(state) {
-        return None;
-    }
-    let sent = http(state)
-        .send(http::Method::POST, path, Some(body), WEBVIEW_TIMEOUT)
-        .await;
-    let problem = match sent {
-        Ok(response) if response.is_success() => {
-            return Some(response.json().unwrap_or_default());
-        }
-        Ok(response) => response.status.as_str().to_owned(),
-        Err(CallError::Unauthorized(_)) => "key refused".to_owned(),
-        Err(CallError::Timeout) => "timeout".to_owned(),
-        Err(CallError::Unreachable | CallError::Transport(_)) => "unreachable".to_owned(),
-    };
-    tracing::warn!("XTB remote browser call failed ({problem})");
-    None
-}
-
-async fn cancel_remote(state: &AppState, process_id: &str) {
-    remote_post(state, &format!("/remote/cancel/{process_id}"), &json!({})).await;
-}
-
-/// Deletes the Firefox profiles of members without an XTB session, the ones a failed
-/// [`close_logins`] left. The keep list comes from the database only: when that query fails
-/// nothing is sent, because an empty list would delete every profile.
-pub async fn reconcile_remote_profiles(state: &AppState) -> Option<u64> {
-    if !webview_supported(state) {
-        return None;
-    }
-    let members: Vec<i64> =
-        crate::db::query_scalar("SELECT member_id FROM sidecar_session WHERE bank = $1")
-            .bind(BANK.as_str())
-            .fetch_all(&state.db)
-            .await
-            .inspect_err(|e| tracing::warn!("XTB profile reconcile skipped: {e}"))
-            .ok()?;
-    let keep: Vec<String> = members.into_iter().map(profile_key).collect();
-    let answer = remote_post(state, "/remote/reconcile", &json!({ "keep": keep })).await?;
-    answer.get("deleted").and_then(Value::as_u64)
-}
-
-/// Every refusal is a 404, so another member's id is indistinguishable from an unknown one.
-pub fn authorize_remote_view(state: &AppState, process_id: &str, member_id: i64) -> AppResult<()> {
-    require_webview(state)?;
-    logins(state)
-        .owned(process_id, member_id, state.clock.now())
-        .map(|_| ())
-        .map_err(|_| AppError::NotFound("XTB sign-in attempt not found".to_owned()))
-}
-
-/// The sidecar's WebSocket endpoint of the attempt's display, and the key it expects.
-pub fn remote_view_target(state: &AppState, process_id: &str) -> (String, Option<String>) {
-    let base = remote_view::websocket_url(state.connectors.base_url(BANK.service_name()));
-    (
-        format!("{base}/remote/view/{process_id}"),
-        state.connectors.api_key().map(str::to_owned),
-    )
-}
-
-pub async fn start_webview(
-    state: &AppState,
-    member_id: i64,
-    viewport: Option<Viewport>,
-) -> AppResult<WebviewStartResponse> {
-    require_webview(state)?;
-    let logins = logins(state);
-    let generation = logins.generation(member_id);
-    let mut body = json!({ "profileKey": profile_key(member_id) });
-    if let Some(viewport) = viewport {
-        body["viewport"] = json!(viewport);
-    }
-    let started: RemoteStart = client(state)
-        .post(
-            "/remote/start",
-            &body,
-            WEBVIEW_TIMEOUT,
-            "Could not start the XTB sign-in",
-            None,
-        )
-        .await?;
-    let process_id = clean(started.process_id.as_deref()).ok_or_else(|| {
-        error(
-            SidecarErrorCode::UpstreamFormatChanged,
-            "The XTB sidecar did not return a process identifier",
-        )
-    })?;
-    let registered = {
-        let _write = logins.write.lock().await;
-        logins.require_generation(member_id, generation).map(|()| {
-            let now = state.clock.now();
-            logins.evict_expired(now);
-            logins.maps().pending.insert(
-                process_id.clone(),
-                PendingLogin {
-                    member_id,
-                    deadline: now + chrono::Duration::seconds(ATTEMPT_SECONDS),
-                    generation,
-                },
-            );
-        })
-    };
-    if let Err(disconnected) = registered {
-        cancel_remote(state, &process_id).await;
-        return Err(disconnected.into());
-    }
-    Ok(WebviewStartResponse {
-        process_id,
-        status: started.status.unwrap_or_else(|| "WAITING_LOGIN".to_owned()),
-        remote_view: true,
-    })
-}
-
-pub async fn poll_webview_status(
-    state: &AppState,
-    process_id: &str,
-    member_id: i64,
-) -> AppResult<WebviewStatusResponse> {
-    const FAILURE: &str = "Could not read the XTB sign-in status";
-    require_webview(state)?;
-    let logins = logins(state);
-    let attempt = logins.owned(process_id, member_id, state.clock.now())?;
-    let c = client(state);
-    let raw = http(state)
-        .send::<()>(
-            http::Method::GET,
-            &format!("/remote/status/{process_id}"),
-            None,
-            WEBVIEW_TIMEOUT,
-        )
-        .await
-        .map_err(|e| c.map_call_error(FAILURE, e))?;
-    if !raw.is_success() {
-        if matches!(
-            raw.status,
-            http::StatusCode::GONE | http::StatusCode::NOT_FOUND
-        ) {
-            logins.remove(process_id);
-        }
-        return Err(c.map_status(FAILURE, &raw, None).into());
-    }
-    let remote: RemoteStatus = c.decode(FAILURE, &raw)?.unwrap_or_default();
-    match remote.status.as_deref() {
-        Some(status @ ("WAITING_LOGIN" | "FETCHING")) => Ok(WebviewStatusResponse::of(status)),
-        Some("DONE") => {
-            finish_login(state, &logins, process_id, &attempt, remote.session_state).await
-        }
-        Some("CANCELLED") => {
-            logins.remove(process_id);
-            Ok(WebviewStatusResponse::of("CANCELLED"))
-        }
-        Some("FAILED") => {
-            logins.remove(process_id);
-            Ok(WebviewStatusResponse {
-                error_code: Some(
-                    BANK.parse(remote.error_code.as_deref())
-                        .unwrap_or(SidecarErrorCode::UpstreamUnavailable),
-                ),
-                ..WebviewStatusResponse::of("FAILED")
-            })
-        }
-        _ => {
-            logins.remove(process_id);
-            Err(error(
-                SidecarErrorCode::UpstreamFormatChanged,
-                "The XTB sidecar returned an unexpected sign-in status",
-            )
-            .into())
-        }
-    }
-}
-
-/// Stores the session the sidecar delivers once, and queues the first import.
-async fn finish_login(
-    state: &AppState,
-    logins: &Logins,
-    process_id: &str,
-    attempt: &PendingLogin,
-    session_state: Option<String>,
-) -> AppResult<WebviewStatusResponse> {
-    let member_id = attempt.member_id;
-    let Some(plain_state) = session_state.filter(|s| !s.trim().is_empty()) else {
-        logins.remove(process_id);
-        return Err(invalid("The XTB sign-in did not return a session").into());
-    };
-    let job = {
-        let _write = logins.write.lock().await;
-        logins.require_generation(member_id, attempt.generation)?;
-        // None: a concurrent poll already stored it.
-        if logins.remove(process_id).is_some() {
-            let mut tx = state.db.begin().await?;
-            let job = template()
-                .insert_queued(
-                    state,
-                    &mut tx.as_handle(),
-                    member_id,
-                    plain_state,
-                    false,
-                    |_| Ok(()),
-                )
-                .await?;
-            tx.commit().await?;
-            Some(job)
-        } else {
-            None
-        }
-    };
-    let session = get_status(state, member_id).await?;
-    if let Some(job) = job {
-        template().submit(state, job)?;
-    }
-    Ok(WebviewStatusResponse {
-        session: Some(session),
-        ..WebviewStatusResponse::of("SYNCING")
-    })
-}
-
-pub async fn cancel_webview(
-    state: &AppState,
-    process_id: &str,
-    member_id: i64,
-) -> WebviewCancelResponse {
-    let logins = logins(state);
-    let cancelled = logins
-        .owned(process_id, member_id, state.clock.now())
-        .is_ok()
-        && logins.remove(process_id).is_some();
-    if cancelled {
-        cancel_remote(state, process_id).await;
-    }
-    WebviewCancelResponse { cancelled }
 }
 
 pub async fn recover_interrupted_syncs(state: &AppState) -> sqlx::Result<u64> {

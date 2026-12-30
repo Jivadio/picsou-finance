@@ -7,21 +7,46 @@
 Imports the member's XTB PEA and trading accounts with their share and ETF positions, read-only. XTB has no
 public API any more, see [the decision](../decisions/2026-12-30-xtb-remote-browser-login.md).
 
-**Checked on a real account:** the sign-in, and one PEA in euros with its position, cash and total.
+**Checked on a real account:** one PEA in euros with its position, cash and total.
 **Not checked:** a trading account that holds shares, an account in another currency, several PEAs.
 
 ## How it works
 
 ```
-XtbPanel → POST /api/xtb/webview/start → xtb-auth /remote/start (Xvnc + Firefox on xstation5.xtb.com)
-         ← WebSocket /api/xtb/webview/view/{id} (VNC) → the member signs in
-         → GET /api/xtb/webview/status/{id} → DONE: the ticket is encrypted, a sync is queued
+XtbPanel → POST /api/xtb/auth/initiate {login, password, remember} → xtb-auth /remote/initiate
+             (Xvnc + Firefox on xstation5.xtb.com, the login typed over VNC)
+         → POST /api/xtb/auth/complete {processId, code} → xtb-auth /remote/complete, when XTB sends a code
+         → the ticket is encrypted, a sync is queued
 sync     → xtb-auth POST /accounts {sessionState} → validation → accounts, holdings, daily snapshot
+         → ticket expired and login remembered: /remote/initiate again, once, then /accounts
 ```
 
-The sidecar reads the `CASTGT` cookie (`CASTGC` in older versions) from the Firefox profile once the member is
-signed in, checks it by exchanging it for a service ticket, and closes Firefox. The profile stays on the
-`xtb-profiles` volume until the member disconnects.
+### Sign-in
+
+`signin.py` types as AMEX's re-login does ([AMEX](amex-sidecar.md)): key presses over VNC into a plain Firefox, the
+position of each field read from Firefox's accessibility tree. It only types into a field of
+`https://xstation5.xtb.com`. It then follows XTB's steps:
+
+| XTB shows | The sidecar |
+|---|---|
+| Firefox's terms of use (new profile) | clicks "Continue" |
+| The sign-in form | types the login, once |
+| "incorrect" next to the form | ends with `INVALID_CREDENTIALS` |
+| The code page | answers `mfaRequired` and waits, 10 minutes at most |
+| The code page again, with an error | `INVALID_OTP`, and waits for another code |
+| Trust this browser? | adds it under the name "Picsou" when the login is remembered, else signs in once |
+| Anything else, for 60 s | ends with `UPSTREAM_UNAVAILABLE` and logs the ids of the page's fields |
+
+The sign-in is over when the profile holds the `CASTGT` cookie (`CASTGC` in older versions) and XTB exchanges it for
+a service ticket. Firefox is then closed. The profile stays on the `xtb-profiles` volume until the member disconnects.
+
+**Remembered login.** Off by default. The e-mail and the password are stored encrypted with the session, and a sync
+that finds the ticket expired signs in again, once. It gives up, with `SESSION_EXPIRED`, when XTB asks for a code or
+answers in a way the sidecar does not recognise. A refused password is erased. At most three such sign-ins per
+hour and member, and none while the member is typing a code. Disconnecting erases the login and the Firefox profile;
+the browser stays in the member's list at XTB, where they can remove it.
+
+### Reading
 
 `POST /accounts` then reads, with that ticket:
 
@@ -47,9 +72,9 @@ XTB is provider-valued (`PROVIDER_VALUED`): a market quote that contradicts XTB'
 
 ### Key files
 
-- `services/xtb-auth/`: `remote.py` (sign-in), `session.py` (ticket), `protocol.py` and `portfolio.py` (trading),
+- `services/xtb-auth/`: `remote.py` (sign-in routes), `signin.py` (typing), `session.py` (ticket), `protocol.py` and `portfolio.py` (trading),
   `ipax.py` and `pea.py` (PEA)
-- `backend-rs/src/connectors/xtb/`: routes, sign-in attempts, validation, write
+- `backend-rs/src/connectors/xtb/`: `login.rs` (sign-in, remembered login), `sync.rs` (validation, write)
 - `frontend/src/components/sync/XtbPanel.tsx`
 
 ## Technical choices
@@ -64,12 +89,14 @@ XTB is provider-valued (`PROVIDER_VALUED`): a market quote that contradicts XTB'
 
 - **The ticket can also trade.** Never add an order message to the sidecar. `ipax.METHODS` is the list of calls it
   may make, and a test fails when it changes.
-- **The session is short** (a few hours). The nightly sync reports it as expired and does not retry until the
-  member signs in again.
-- **Firefox shows its terms of use first** on a new profile: the member clicks "Continue".
+- **The session is short** (a few hours). Without a remembered login, the nightly sync reports it as expired and
+  does not retry until the member signs in again.
+- **`signin.py` depends on the ids of XTB's page** (`login`, `otpCode`, `2faAddToTrustedButton`…). When a sign-in
+  stops on an unknown step, its log line lists the ids found.
+- **The steps after the code come from reading XTB's page code**, not from a real sign-in yet.
 - **The PEA list needs the token of the trading account that owns it.** The token of the person is refused.
 - **Other tax wrappers** (IKE, IKZE, ISA) are skipped and logged by type: nobody has checked them.
-- **Picsou Desktop** lists XTB as unavailable: it ships neither Firefox nor Xvnc.
+- **Picsou Desktop** cannot sign in to XTB: it ships neither Firefox nor Xvnc.
 - Past operations and dividends are not imported.
 
 ## Tests

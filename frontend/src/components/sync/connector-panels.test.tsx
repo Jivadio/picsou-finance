@@ -23,8 +23,8 @@ const FAILED_SESSION = {
 /** DEGIRO has a word of its own for it. */
 const statusOf = (id: PanelConnectorId) => id === 'degiro' ? { ...FAILED_SESSION, status: 'FAILED' } : FAILED_SESSION
 
-// Revolut, Louve Invest and XTB sign in on a page of their own: there is no form to bring back.
-const IDS = (Object.keys(CONNECTOR_PANELS) as PanelConnectorId[]).filter((id) => id !== 'revolut' && id !== 'louve' && id !== 'xtb')
+// Revolut and Louve Invest sign in on a page of their own: there is no form to bring back.
+const IDS = (Object.keys(CONNECTOR_PANELS) as PanelConnectorId[]).filter((id) => id !== 'revolut' && id !== 'louve')
 
 function renderPanel(id: PanelConnectorId, onSignedIn: (() => void) | null = null) {
   apiGet.mockImplementation((url: string) => url.endsWith('/status')
