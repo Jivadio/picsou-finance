@@ -516,8 +516,8 @@ adapters use `NativeSidecarError::unavailable` or `request_failed`. Keep the
 delay unknown when a browser hides response headers. A rate limit, unknown
 delay or unmarked error response cannot trigger the extra read.
 
-Amex, Amundi, Bourse Direct, BoursoBank, CIC, CMES, CORUM, Fortuneo and
-Sofidy opt in. BNP, Bricks, Natixis, Première Brique and Trade Republic can renew or
+Amex, Amundi, Bourse Direct, BoursoBank, CIC, CMES, CORUM, Fortuneo,
+Sofidy and XTB opt in. BNP, Bricks, Natixis, Première Brique and Trade Republic can renew or
 open a session during a fetch. They keep a single attempt in the template.
 La Banque Postale and Revolut have separate sync paths. Enable Banking keeps
 its own policy.
